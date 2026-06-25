@@ -57,7 +57,7 @@ class RuntimeSettings:
     kill_switch: bool = False
 
     @classmethod
-    def from_env(cls) -> "RuntimeSettings":
+    def from_env(cls) -> RuntimeSettings:
         mode = TradingMode(os.getenv("TRADING_MODE", TradingMode.PAPER.value).strip().lower())
         settings = cls(
             trading_mode=mode,
@@ -82,8 +82,10 @@ class RuntimeSettings:
             raise ValueError("live mode requires LIVE_TRADING=true")
         if self.trading_mode == TradingMode.LIVE and self.binance_testnet:
             raise ValueError("live mode requires BINANCE_TESTNET=false")
-        if self.trading_mode in {TradingMode.TESTNET, TradingMode.LIVE}:
-            if not self.binance_api_key or not self.binance_api_secret:
-                raise ValueError(
-                    f"{self.trading_mode.value} mode requires Binance API credentials"
-                )
+        if (
+            self.trading_mode in {TradingMode.TESTNET, TradingMode.LIVE}
+            and (not self.binance_api_key or not self.binance_api_secret)
+        ):
+            raise ValueError(
+                f"{self.trading_mode.value} mode requires Binance API credentials"
+            )

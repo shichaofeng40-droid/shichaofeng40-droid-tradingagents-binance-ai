@@ -2,10 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from tradingagents.agents.utils.rating import parse_rating
-
 from ta_live.models import TradeSide, TradeSignal, TradingMode
-
+from tradingagents.agents.utils.rating import parse_rating
 
 _RATING_TO_SIDE_CONFIDENCE = {
     "Buy": (TradeSide.BUY, 0.9),

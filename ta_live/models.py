@@ -28,7 +28,7 @@ class TradeSignal:
     timestamp: datetime
 
     @classmethod
-    def hold(cls, symbol: str, mode: TradingMode, reason: str) -> "TradeSignal":
+    def hold(cls, symbol: str, mode: TradingMode, reason: str) -> TradeSignal:
         return cls(
             symbol=symbol.upper(),
             side=TradeSide.HOLD,
