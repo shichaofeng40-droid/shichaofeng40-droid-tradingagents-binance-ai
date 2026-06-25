@@ -47,6 +47,7 @@ bedrock = [
 
 [project.scripts]
 tradingagents = "cli.main:app"
+ta-live = "ta_live.runtime.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["tradingagents*", "cli*"]
