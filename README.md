@@ -1,3 +1,30 @@
+# TradingAgents Binance AI
+
+本仓库基于 `tauricresearch/TradingAgents`，新增 Binance USDT-M 模拟盘、测试网、受控实盘、风控和训练模块。
+
+默认模式是 `paper`，不会执行真实下单。实盘必须同时满足：
+
+- `TRADING_MODE=live`
+- `LIVE_TRADING=true`
+- `BINANCE_TESTNET=false`
+- 交易对在 `BINANCE_SYMBOL_ALLOWLIST` 中
+- 风控检查通过
+
+快速启动：
+
+```bash
+cp .env.example .env
+python -m ta_live.runtime.cli --symbol BTCUSDT --side HOLD
+```
+
+Docker 模拟盘：
+
+```bash
+docker compose run --rm ta-paper
+```
+
+---
+
 <p align="center">
   <img src="assets/TauricResearch.png" style="width: 60%; height: auto;">
 </p>
