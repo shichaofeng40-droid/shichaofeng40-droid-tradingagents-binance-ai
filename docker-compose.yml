@@ -16,7 +16,8 @@ services:
       - TRADING_MODE=paper
       - LIVE_TRADING=false
       - BINANCE_TESTNET=true
-    command: ["ta-live", "--symbol", "BTCUSDT", "--side", "HOLD"]
+    entrypoint: ["ta-live"]
+    command: ["--symbol", "BTCUSDT", "--side", "HOLD"]
     volumes:
       - tradingagents_data:/home/appuser/.tradingagents
 
@@ -28,7 +29,8 @@ services:
       - TRADING_MODE=testnet
       - LIVE_TRADING=false
       - BINANCE_TESTNET=true
-    command: ["python", "scripts/smoke_binance.py"]
+    entrypoint: ["python"]
+    command: ["scripts/smoke_binance.py"]
     volumes:
       - tradingagents_data:/home/appuser/.tradingagents
     profiles:
