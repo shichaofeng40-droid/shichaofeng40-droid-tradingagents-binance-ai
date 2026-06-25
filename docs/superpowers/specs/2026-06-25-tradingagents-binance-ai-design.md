@@ -1,156 +1,156 @@
-# TradingAgents Binance AI Deployment Design
+# TradingAgents Binance AI 部署设计
 
-Date: 2026-06-25
+日期：2026-06-25
 
-## Goal
+## 目标
 
-Build a new GitHub-level project repository named `tradingagents-binance-ai` for `shichaofeng40-droid`, based on `tauricresearch/TradingAgents` `main` at `v0.3.0`.
+为 `shichaofeng40-droid` 新建一个 GitHub 级项目仓库，仓库名为 `tradingagents-binance-ai`，以 `tauricresearch/TradingAgents` 的 `main` 分支 `v0.3.0` 为基础。
 
-The project must support three outcomes:
+项目需要支持三个目标：
 
-1. One-command local and Docker deployment.
-2. Binance USDT-M paper trading, Testnet trading, and explicitly gated live trading.
-3. AI decision, risk control, and future training or optimization modules that can be tested before any real order path is enabled.
+1. 本地与 Docker 一键部署。
+2. Binance USDT-M 合约的模拟交易、测试网交易，以及显式开启后的受控实盘交易。
+3. 可先测试、后接入真实订单路径的 AI 决策、风控、训练与优化模块。
 
-The default system behavior is conservative: no real order is allowed unless live trading is explicitly enabled and all runtime risk gates pass.
+系统默认采取保守模式：除非显式开启实盘交易，并且所有运行时风控检查都通过，否则不允许任何真实订单。
 
-## Upstream Baseline
+## 上游基座
 
-The upstream `tauricresearch/TradingAgents` repository already provides:
+上游 `tauricresearch/TradingAgents` 仓库已经提供：
 
-- Python package and CLI entrypoint.
-- Dockerfile and docker-compose support.
-- Multi-provider LLM configuration through environment variables.
-- Crypto asset support for Yahoo-style symbols such as `BTC-USD`.
-- Structured Research Manager, Trader, and Portfolio Manager outputs.
-- Tests for structured agent outputs, signal parsing, crypto asset handling, and data access.
+- Python 包与 CLI 入口。
+- Dockerfile 与 docker-compose 支持。
+- 通过环境变量配置的多 LLM Provider 能力。
+- 对 `BTC-USD` 这类 Yahoo 风格加密货币符号的支持。
+- Research Manager、Trader、Portfolio Manager 的结构化输出。
+- 针对结构化智能体输出、信号解析、加密资产处理和数据访问的测试。
 
-The new repository should preserve this upstream framework instead of rewriting it. Binance execution and production safety should be added as a separate layer so upstream updates remain mergeable.
+新仓库应保留这个上游框架，而不是重写它。Binance 执行能力与生产级安全控制应作为独立层新增，这样后续仍然容易合并上游更新。
 
-## Architecture
+## 架构
 
-The repository will contain these major layers:
+仓库包含以下主要层：
 
-### 1. Upstream Research Layer
+### 1. 上游研究层
 
-Keep TradingAgents as the research and debate engine. It produces portfolio decisions and transaction proposals. The first implementation should wrap its outputs rather than changing the internal LangGraph flow heavily.
+保留 TradingAgents 作为研究和辩论引擎。它负责输出组合决策和交易提案。首版实现应以包装上游输出为主，不对内部 LangGraph 流程做重度改造。
 
-Responsibilities:
+职责：
 
-- Run multi-agent analysis for a requested instrument.
-- Save human-readable reports.
-- Produce parseable ratings and trader actions.
-- Provide the AI evidence layer for the execution pipeline.
+- 对指定标的运行多智能体分析。
+- 保存人类可读的研究报告。
+- 输出可解析的评级和交易动作。
+- 为执行管线提供 AI 证据层。
 
-### 2. Signal Adapter Layer
+### 2. 信号适配层
 
-Add a deterministic adapter that converts TradingAgents outputs into an internal `TradeSignal`.
+新增一个确定性的适配器，将 TradingAgents 输出转换为内部 `TradeSignal`。
 
-Initial signal fields:
+初始信号字段：
 
-- `symbol`, using Binance format such as `BTCUSDT`.
-- `side`, one of `BUY`, `SELL`, or `HOLD`.
-- `confidence`, normalized to `0.0` through `1.0`.
-- `source_rating`, preserving the upstream rating.
-- `reason`, preserving a short decision rationale.
-- `mode`, one of `paper`, `testnet`, or `live`.
-- `timestamp`.
+- `symbol`：使用 Binance 格式，例如 `BTCUSDT`。
+- `side`：只能是 `BUY`、`SELL` 或 `HOLD`。
+- `confidence`：标准化为 `0.0` 到 `1.0`。
+- `source_rating`：保留上游评级。
+- `reason`：保留简短的决策理由。
+- `mode`：只能是 `paper`、`testnet` 或 `live`。
+- `timestamp`：信号生成时间。
 
-If the upstream output is missing, contradictory, unparseable, or low confidence, the adapter must emit `HOLD`.
+如果上游输出缺失、互相矛盾、无法解析或置信度不足，适配器必须输出 `HOLD`。
 
-### 3. Quant Strategy Layer
+### 3. 量化策略层
 
-Add simple, testable deterministic strategies before any reinforcement-learning logic.
+在接入任何强化学习逻辑之前，先新增简单、可测试、确定性的策略模块。
 
-Initial strategies:
+初始策略：
 
-- Trend-following filter using EMA or moving average slope.
-- Mean-reversion filter using RSI or z-score.
-- Volatility filter using ATR or realized volatility.
-- Signal fusion that combines AI signal and quant filters.
+- 使用 EMA 或移动均线斜率的趋势过滤器。
+- 使用 RSI 或 z-score 的均值回归过滤器。
+- 使用 ATR 或已实现波动率的波动率过滤器。
+- 将 AI 信号与量化过滤器合并的信号融合器。
 
-The fusion rule should be explainable and deterministic in the first version. Reinforcement-learning optimization is deferred to a training module and must not directly control live orders in the initial release.
+首版信号融合规则必须可解释且确定。强化学习优化延后到训练模块中实现，并且首版不得直接控制实盘订单。
 
-### 4. Binance Exchange Layer
+### 4. Binance 交易所层
 
-Add a Binance USDT-M futures integration behind a clean interface.
+在清晰接口之后新增 Binance USDT-M 合约集成。
 
-Required capabilities:
+必备能力：
 
-- Fetch exchange info.
-- Fetch klines.
-- Fetch account and position state.
-- Place market orders.
-- Cancel orders where supported.
-- Support Binance Testnet and Live endpoints.
-- Support a dry-run exchange implementation for paper trading.
+- 获取交易所信息。
+- 获取 K 线数据。
+- 获取账户与仓位状态。
+- 下市价单。
+- 在支持的情况下撤单。
+- 支持 Binance 测试网和实盘端点。
+- 支持用于模拟交易的 dry-run 交易所实现。
 
-The exchange layer must never read API keys directly from code. Keys must come from `.env` or runtime environment variables.
+交易所层绝不能从代码里硬编码读取 API key。密钥必须来自 `.env` 或运行时环境变量。
 
-### 5. Risk Engine
+### 5. 风控引擎
 
-Add a hard pre-trade risk engine. Orders must pass risk checks before reaching the exchange adapter.
+新增硬性下单前风控引擎。订单必须先通过风控检查，才能进入交易所适配器。
 
-Initial rules:
+初始规则：
 
-- `LIVE_TRADING=false` by default.
-- `TRADING_MODE=paper` by default.
-- Maximum notional per order.
-- Maximum leverage.
-- Maximum number of open positions.
-- Per-symbol allowlist.
-- Daily loss limit.
-- Maximum drawdown limit.
-- Cooldown after losses or consecutive rejected signals.
-- Kill switch through environment variable or local state file.
+- 默认 `LIVE_TRADING=false`。
+- 默认 `TRADING_MODE=paper`。
+- 单笔订单最大名义金额。
+- 最大杠杆。
+- 最大持仓数量。
+- 按交易对设置白名单。
+- 单日亏损限制。
+- 最大回撤限制。
+- 亏损后或连续拒绝信号后的冷却时间。
+- 通过环境变量或本地状态文件控制的 kill switch。
 
-Any missing configuration, stale market data, failed account lookup, or risk-rule error must block trading and return `HOLD` / no order.
+任何配置缺失、市场数据过期、账户查询失败或风控规则报错，都必须阻止交易，并返回 `HOLD` / 不下单。
 
-### 6. Runtime Orchestrator
+### 6. 运行编排层
 
-Add a non-interactive runner separate from the original interactive CLI.
+新增一个非交互式运行器，与原有交互式 CLI 分离。
 
-Responsibilities:
+职责：
 
-- Load environment and runtime config.
-- Fetch market data.
-- Run TradingAgents research when enabled.
-- Run quant filters.
-- Fuse signals.
-- Run risk checks.
-- Execute paper, Testnet, or live orders.
-- Write structured JSONL audit logs.
-- Write a concise run report.
+- 加载环境变量与运行配置。
+- 获取市场数据。
+- 在启用时运行 TradingAgents 研究流程。
+- 运行量化过滤器。
+- 融合信号。
+- 执行风控检查。
+- 执行模拟、测试网或实盘订单。
+- 写入结构化 JSONL 审计日志。
+- 写入简洁的运行报告。
 
-The orchestrator should support single-run mode first. Scheduled or daemon mode can be added after the one-shot flow is stable.
+编排器首版先支持单次运行模式。定时任务或常驻 daemon 模式可以在单次流程稳定后再加。
 
-### 7. Training and Optimization Layer
+### 7. 训练与优化层
 
-Add a training package that is isolated from live execution.
+新增一个与实盘执行隔离的训练包。
 
-Initial scope:
+初始范围：
 
-- Backtest historical signals.
-- Sweep strategy parameters.
-- Produce metrics such as return, drawdown, win rate, turnover, profit factor, and exposure.
-- Save experiment results to local artifacts.
+- 回测历史信号。
+- 扫描策略参数。
+- 输出收益率、回撤、胜率、换手率、盈亏比、敞口等指标。
+- 将实验结果保存为本地 artifacts。
 
-Deferred scope:
+延后范围：
 
-- Reinforcement learning agent.
-- Walk-forward optimization.
-- Paper-trading promotion gates.
+- 强化学习智能体。
+- Walk-forward 优化。
+- 模拟盘晋级实盘的门槛体系。
 
-No training output may change live trading parameters automatically in the first release. Promotion to runtime config must be explicit.
+首版中，任何训练输出都不能自动修改实盘交易参数。将训练结果提升为运行配置必须是显式操作。
 
-## Repository Shape
+## 仓库结构
 
-Target structure:
+目标结构：
 
 ```text
 tradingagents-binance-ai/
-  tradingagents/                  # upstream package
-  cli/                            # upstream CLI
+  tradingagents/                  # 上游包
+  cli/                            # 上游 CLI
   ta_live/
     config/
     exchange/
@@ -180,96 +180,96 @@ tradingagents-binance-ai/
   README.md
 ```
 
-## Configuration
+## 配置
 
-Required new environment variables:
+需要新增的环境变量：
 
-- `TRADING_MODE=paper|testnet|live`.
-- `LIVE_TRADING=false`.
-- `BINANCE_API_KEY`.
-- `BINANCE_API_SECRET`.
-- `BINANCE_TESTNET=true`.
-- `BINANCE_SYMBOL_ALLOWLIST=BTCUSDT,ETHUSDT`.
-- `MAX_ORDER_NOTIONAL_USDT`.
-- `MAX_TOTAL_EXPOSURE_USDT`.
-- `MAX_LEVERAGE`.
-- `MAX_DAILY_LOSS_USDT`.
-- `MAX_DRAWDOWN_PCT`.
-- `KILL_SWITCH=true|false`.
+- `TRADING_MODE=paper|testnet|live`。
+- `LIVE_TRADING=false`。
+- `BINANCE_API_KEY`。
+- `BINANCE_API_SECRET`。
+- `BINANCE_TESTNET=true`。
+- `BINANCE_SYMBOL_ALLOWLIST=BTCUSDT,ETHUSDT`。
+- `MAX_ORDER_NOTIONAL_USDT`。
+- `MAX_TOTAL_EXPOSURE_USDT`。
+- `MAX_LEVERAGE`。
+- `MAX_DAILY_LOSS_USDT`。
+- `MAX_DRAWDOWN_PCT`。
+- `KILL_SWITCH=true|false`。
 
-Existing TradingAgents LLM variables remain supported.
+原有 TradingAgents 的 LLM 环境变量继续支持。
 
-## Safety Gates
+## 安全闸门
 
-The first implementation must enforce these gates:
+首版实现必须强制执行以下闸门：
 
-1. Paper trading requires no Binance key and never calls a real order endpoint.
-2. Testnet trading requires Binance keys and testnet endpoint configuration.
-3. Live trading requires `TRADING_MODE=live`, `LIVE_TRADING=true`, `BINANCE_TESTNET=false`, a symbol allowlist, risk limits, and a successful preflight.
-4. If AI output conflicts with risk or quant filters, no trade is placed.
-5. If any runtime exception occurs before order placement, the result is no trade.
-6. If any runtime exception occurs after order placement, the system must log the order response and stop further orders.
+1. 模拟交易不需要 Binance key，并且绝不调用真实下单端点。
+2. 测试网交易需要 Binance key 与测试网端点配置。
+3. 实盘交易必须同时满足 `TRADING_MODE=live`、`LIVE_TRADING=true`、`BINANCE_TESTNET=false`、交易对白名单、风控限制和成功预检。
+4. 如果 AI 输出与风控或量化过滤器冲突，则不下单。
+5. 如果下单前发生任何运行时异常，结果必须是不交易。
+6. 如果下单后发生任何运行时异常，系统必须记录订单响应，并停止后续下单。
 
-## Docker Deployment
+## Docker 部署
 
-Docker Compose should support:
+Docker Compose 应支持：
 
-- `tradingagents`: upstream interactive CLI.
-- `ta-paper`: non-interactive paper run.
-- `ta-testnet`: Binance Testnet run.
-- Optional `ollama` profile inherited from upstream where possible.
+- `tradingagents`：上游交互式 CLI。
+- `ta-paper`：非交互式模拟交易运行。
+- `ta-testnet`：Binance 测试网运行。
+- 在可行时继承上游的可选 `ollama` profile。
 
-The default `docker compose up` path must not run live trading.
+默认 `docker compose up` 路径不得运行实盘交易。
 
-## GitHub Publishing
+## GitHub 发布
 
-The target repository is:
+目标仓库：
 
 `shichaofeng40-droid/tradingagents-binance-ai`
 
-Current tool state:
+当前工具状态：
 
-- The GitHub connector can write to existing repositories.
-- The connector does not expose a create-repository action.
-- Local `gh` CLI is not installed.
+- GitHub 连接器可以写入已有仓库。
+- GitHub 连接器没有暴露新建仓库动作。
+- 本机没有安装 `gh` CLI。
 
-Publishing plan:
+发布计划：
 
-1. Generate and validate the full local repository.
-2. If a remote repository already exists, add it as `origin` and push.
-3. If it does not exist, create it through GitHub web UI or after installing GitHub CLI, then push the local repository.
+1. 生成并验证完整本地仓库。
+2. 如果远端仓库已经存在，将它添加为 `origin` 并推送。
+3. 如果远端仓库不存在，通过 GitHub 网页或安装 GitHub CLI 后创建，再推送本地仓库。
 
-## Testing
+## 测试
 
-Minimum verification before claiming the project is deployable:
+在声明项目可部署之前，至少完成以下验证：
 
-- Unit tests for signal parsing, paper exchange, risk rejection, and runtime guardrails.
-- Import smoke test for the original TradingAgents package.
-- Docker build check.
-- Paper-mode run with no API keys.
-- Binance Testnet preflight when keys are available.
+- 信号解析、模拟交易所、风控拒单、运行时防护的单元测试。
+- 原始 TradingAgents 包的 import smoke test。
+- Docker build 检查。
+- 无 API key 条件下的 paper 模式运行。
+- 如果提供 Binance key，则运行 Binance 测试网预检。
 
-Live mode is not considered verified until Testnet execution and risk logs are reviewed.
+实盘模式只有在测试网执行和风控日志完成审查后，才视为已验证。
 
-## Non-Goals For The First Release
+## 首版不做的事
 
-- Fully autonomous live trading without manual enablement.
-- Reinforcement-learning agent controlling live position size.
-- High-frequency trading or sub-second execution.
-- Portfolio margin automation.
-- Secret storage beyond `.env` and environment variables.
-- Financial advice or guaranteed return claims.
+- 无人工显式启用的全自动实盘交易。
+- 由强化学习智能体直接控制实盘仓位大小。
+- 高频交易或亚秒级执行。
+- 组合保证金自动化。
+- 超出 `.env` 与环境变量之外的密钥托管。
+- 金融建议或保证收益承诺。
 
-## Acceptance Criteria
+## 验收标准
 
-The deployment is complete when:
+部署完成需要满足：
 
-1. The repository exists locally with a clean Git history.
-2. It is based on upstream TradingAgents and preserves upstream license information.
-3. Paper mode runs without Binance credentials.
-4. Testnet mode has a documented setup and runnable preflight.
-5. Live mode is blocked by default and requires explicit configuration.
-6. Risk checks are covered by tests.
-7. Docker Compose can build the project.
-8. README and Chinese deployment docs explain how to run paper, Testnet, and live modes safely.
-9. The repository can be pushed to `shichaofeng40-droid/tradingagents-binance-ai` after the remote is created.
+1. 本地存在完整仓库，并且 Git 历史干净。
+2. 仓库基于上游 TradingAgents，并保留上游许可证信息。
+3. Paper 模式无需 Binance 凭证即可运行。
+4. Testnet 模式具备文档化设置流程和可运行预检。
+5. Live 模式默认被阻止，必须显式配置才能开启。
+6. 风控检查有测试覆盖。
+7. Docker Compose 可以构建项目。
+8. README 和中文部署文档清楚说明如何安全运行 paper、testnet 和 live 模式。
+9. 远端仓库创建后，本地仓库可以推送到 `shichaofeng40-droid/tradingagents-binance-ai`。
