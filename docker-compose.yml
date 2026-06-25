@@ -8,6 +8,32 @@ services:
     tty: true
     stdin_open: true
 
+  ta-paper:
+    build: .
+    env_file:
+      - .env
+    environment:
+      - TRADING_MODE=paper
+      - LIVE_TRADING=false
+      - BINANCE_TESTNET=true
+    command: ["ta-live", "--symbol", "BTCUSDT", "--side", "HOLD"]
+    volumes:
+      - tradingagents_data:/home/appuser/.tradingagents
+
+  ta-testnet:
+    build: .
+    env_file:
+      - .env
+    environment:
+      - TRADING_MODE=testnet
+      - LIVE_TRADING=false
+      - BINANCE_TESTNET=true
+    command: ["python", "scripts/smoke_binance.py"]
+    volumes:
+      - tradingagents_data:/home/appuser/.tradingagents
+    profiles:
+      - testnet
+
   ollama:
     image: ollama/ollama:latest
     volumes:
